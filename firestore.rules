@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: appointments
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required, 1-100 chars)
+    //   - phone: string (required, 5-20 chars)
+    //   - service: string (required, enum: ['Corte de Cabello', 'Barba Ritual', 'Servicio Completo'])
+    //   - date: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "brunimolinas@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidAppointment(data) {
+      let validServices = ['Corte de Cabello', 'Barba Ritual', 'Servicio Completo'];
+      return hasRequiredFields(['name', 'phone', 'service', 'date']) &&
+             hasOnlyAllowedFields(['name', 'phone', 'service', 'date']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 20 &&
+             data.service in validServices &&
+             data.date is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /appointments/{appointmentId} {
+      // Anyone can create an appointment (from the landing page)
+      allow create: if isValidAppointment(request.resource.data);
+      
+      // Only admins can read, update or delete appointments
+      allow read, update, delete: if isAdmin();
+      
+      // If updating, must still be a valid appointment
+      allow update: if isValidAppointment(request.resource.data);
+    }
+
+    match /users/{userId} {
+      // Only the user can read their own profile, or an admin
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      
+      // Only admins can create or update user roles
+      allow create, update: if isAdmin();
+    }
+  }
+}

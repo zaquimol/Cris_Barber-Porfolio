@@ -1,0 +1,35 @@
+{
+  "entities": {
+    "Appointment": {
+      "title": "Appointment",
+      "description": "A barber shop appointment",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Customer name"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Customer phone number"
+        },
+        "service": {
+          "type": "string",
+          "description": "Service requested"
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Appointment date and time"
+        }
+      },
+      "required": ["name", "phone", "service", "date"]
+    }
+  },
+  "firestore": {
+    "appointments": {
+      "schema": "Appointment",
+      "description": "Collection of barber shop appointments"
+    }
+  }
+}
